@@ -1,0 +1,35 @@
+# Worker SeedImage：用来生成鲲鹏启动用的 ARM64 ISO。
+# 复用现有 Worker Registration，不新建。下载地址 240 分钟后失效，失效后重建：
+#   kubectl -n cpaas-system delete seedimage arm-workloadcluster-worker-registration-iso
+#   kubectl apply -f add/01-worker-seedimage.yaml
+# 内容与集群仓库 worker/01-registration-seedimage.yaml 的第二段一致。
+apiVersion: elemental.cattle.io/v1beta1
+kind: SeedImage
+metadata:
+  name: arm-workloadcluster-worker-registration-iso
+  namespace: cpaas-system
+  labels:
+    app.kubernetes.io/part-of: cluster-api-provider-baremetal
+    kubernetes.io/arch: arm64
+spec:
+  type: iso
+  baseImage: "10.243.166.5:11443/tkestack/kubeos-iso:baremetal"
+  targetPlatform: linux/arm64
+  size: 20Gi
+  cleanupAfterMinutes: 240
+  registrationRef:
+    apiVersion: elemental.cattle.io/v1beta1
+    kind: MachineRegistration
+    name: arm-workloadcluster-worker-registration
+    namespace: cpaas-system
+  cloud-config:
+    name: live-registry
+    stages:
+      network:
+        - files:
+            - path: /etc/containers/registries.conf.d/99-bootstrap-registry.conf
+              permissions: 0644
+              content: |
+                [[registry]]
+                location = "10.243.166.5:11443"
+                insecure = true

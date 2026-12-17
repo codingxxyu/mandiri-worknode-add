@@ -1,0 +1,8 @@
+# Merge Patch：给绑定鲲鹏的 Machine 打删除标记，缩容时只删这一台。
+# <MACHINE> 用 3.1 节从 Inventory 的 owner-machine 注解查到的名字。
+# 执行：
+#   kubectl -n cpaas-system patch machine <MACHINE> \
+#     --type=merge --patch-file remove/01-machine-delete-annotation.patch.yaml
+metadata:
+  annotations:
+    cluster.x-k8s.io/delete-machine: "true"

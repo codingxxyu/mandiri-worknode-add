@@ -6,7 +6,27 @@
 
 依据：ACP 文档《Manage Nodes on Bare Metal》《Register Hosts》《Communication Matrix》（docs.alauda.io/container_platform/4.5，2026-12-04 取得）。离线文档只有 4.5，选系统盘的方式在 4.4.1 与 4.5 之间不同，本文沿用集群仓库 README 的 4.4.1 做法（软链接），并注明 4.5 的做法。
 
-所有 `kubectl` 命令默认在已连接 Global 的管理节点上执行；`<WL>` 是 Workload Cluster 的 kubeconfig。
+所有 `kubectl` 命令默认在本仓库根目录、已连接 Global 的管理节点上执行；`<WL>` 是 Workload Cluster 的 kubeconfig。
+
+## 文件清单
+
+| 文件 | 用途 | 对应步骤 | 执行方式 |
+|---|---|---|---|
+| `add/00-worker-registration.yaml` | 现有 Worker MachineRegistration，仅作参考 | 2.1 | 只在 Registration 不存在时 `apply` |
+| `add/01-worker-seedimage.yaml` | Worker SeedImage，生成 ARM64 ISO | 2.1 | `apply`（过期时先删 SeedImage 再 `apply`） |
+| `add/02-worker-pool-add-kunpeng.patch.yaml` | 把鲲鹏追加到 Worker Pool | 2.5 | `patch --type=json` |
+| `add/03-worker-md-replicas-4.patch.yaml` | 副本数 3 → 4 | 2.6 | `patch --type=merge` |
+| `remove/01-machine-delete-annotation.patch.yaml` | 给鲲鹏的 Machine 打删除标记 | 3.3 | `patch --type=merge` |
+| `remove/02-worker-md-replicas-3.patch.yaml` | 副本数 4 → 3 | 3.3 | `patch --type=merge` |
+| `remove/03-worker-pool-remove-kunpeng.patch.yaml` | 把鲲鹏从 Worker Pool 移除 | 3.5 | `patch --type=json` |
+
+Pool 用 patch 而不是 apply 整个对象，避免覆盖现有 3 台 Worker 的条目。每个文件开头都写了执行命令和前置条件。
+
+`<KP_INV>`、`<KP_NIC>` 要在装完系统（2.4）后替换。执行 `add/02`、`remove/03` 之前检查没有遗留占位符：
+
+```bash
+grep -n '<KP_' add/*.yaml remove/*.yaml
+```
 
 ## 0. 本次节点规划
 
@@ -87,9 +107,13 @@ kubectl -n cpaas-system get seedimage arm-workloadcluster-worker-registration-is
 `URL` 为空表示 240 分钟后已被清理。只删 SeedImage 重建，**不要删 MachineRegistration**：
 
 ```bash
+kubectl -n cpaas-system get machineregistration arm-workloadcluster-worker-registration   # 应该存在
 kubectl -n cpaas-system delete seedimage arm-workloadcluster-worker-registration-iso
-kubectl apply -f worker/01-registration-seedimage.yaml   # 集群仓库中的文件
+kubectl apply --dry-run=server -f add/01-worker-seedimage.yaml
+kubectl apply -f add/01-worker-seedimage.yaml
 ```
+
+Registration 返回 NotFound 时，先 `kubectl apply -f add/00-worker-registration.yaml`，再 apply SeedImage。
 
 等 `SeedImageReady=True` 且 `URL` 非空后下载，并用 checksum 校验。新 URL 4 小时后失效，拿到后尽快开始 2.2。
 
@@ -169,9 +193,11 @@ kubectl -n cpaas-system get machineinventories.elemental.cattle.io \
 ### 2.5 追加到 Worker Pool
 
 ```bash
-kubectl -n cpaas-system patch machineinventorypool arm-workloadcluster-worker-pool --type=json -p='[
- {"op":"add","path":"/spec/machineInventories/-",
-  "value":{"name":"<KP_INV>","hostname":"arm-workloadcluster-worker04","networkDevice":"<KP_NIC>"}}]'
+# 先把文件里的 <KP_INV>、<KP_NIC> 换成 2.4 查到的值
+grep -n '<KP_' add/02-worker-pool-add-kunpeng.patch.yaml   # 应无输出
+
+kubectl -n cpaas-system patch machineinventorypool arm-workloadcluster-worker-pool \
+  --type=json --patch-file add/02-worker-pool-add-kunpeng.patch.yaml
 
 kubectl -n cpaas-system get machineinventorypool arm-workloadcluster-worker-pool \
   -o custom-columns='READY:.status.conditions[?(@.type=="Ready")].status,TOTAL:.status.total,AVAILABLE:.status.available'
@@ -183,7 +209,7 @@ kubectl -n cpaas-system get machineinventorypool arm-workloadcluster-worker-pool
 
 ```bash
 kubectl -n cpaas-system patch machinedeployment arm-workloadcluster-worker-deployment \
-  --type=json -p='[{"op":"replace","path":"/spec/replicas","value":4}]'
+  --type=merge --patch-file add/03-worker-md-replicas-4.patch.yaml
 kubectl -n cpaas-system get baremetalmachine -w
 ```
 
@@ -241,9 +267,12 @@ CAPI 的 `nodeDrainTimeout` 为 5 分钟，超时会强制删除。先手工排�
 ### 3.3 打删除标记，再缩容 4 → 3
 
 ```bash
-kubectl -n cpaas-system annotate machine <MACHINE> cluster.x-k8s.io/delete-machine=true
+kubectl -n cpaas-system patch machine <MACHINE> \
+  --type=merge --patch-file remove/01-machine-delete-annotation.patch.yaml
+kubectl -n cpaas-system get machine <MACHINE> -o jsonpath='{.metadata.annotations.cluster\.x-k8s\.io/delete-machine}{"\n"}'   # 应输出 true
+
 kubectl -n cpaas-system patch machinedeployment arm-workloadcluster-worker-deployment \
-  --type=json -p='[{"op":"replace","path":"/spec/replicas","value":3}]'
+  --type=merge --patch-file remove/02-worker-md-replicas-3.patch.yaml
 ```
 
 必须先打标记再缩容，且只减 1。不打标记直接缩容，CAPI 会按自身顺序任选一台删除，可能删掉 DCS 虚拟机。
@@ -263,7 +292,13 @@ kubectl --kubeconfig <WL> get nodes
 不移除的话，以后扩容或滚动升级可能再次用到这台机器。
 
 ```bash
-kubectl -n cpaas-system edit machineinventorypool arm-workloadcluster-worker-pool   # 删除 <KP_INV> 这一条
+# 确认鲲鹏在第几条（从 0 数）；不是第 4 行（下标 3）就改文件里的两处 /3
+kubectl -n cpaas-system get machineinventorypool arm-workloadcluster-worker-pool \
+  -o jsonpath='{range .spec.machineInventories[*]}{.name}{"\n"}{end}'
+grep -n '<KP_' remove/03-worker-pool-remove-kunpeng.patch.yaml   # 应无输出
+
+kubectl -n cpaas-system patch machineinventorypool arm-workloadcluster-worker-pool \
+  --type=json --patch-file remove/03-worker-pool-remove-kunpeng.patch.yaml
 kubectl -n cpaas-system get machineinventorypool arm-workloadcluster-worker-pool \
   -o custom-columns='READY:.status.conditions[?(@.type=="Ready")].status,TOTAL:.status.total,AVAILABLE:.status.available'
 ```

@@ -1,0 +1,33 @@
+# 参考：Worker MachineRegistration（集群部署时已 apply，正常情况下不要再 apply）。
+# 仅当下面命令返回 NotFound 时才 apply 本文件：
+#   kubectl -n cpaas-system get machineregistration arm-workloadcluster-worker-registration
+# 内容与集群仓库 worker/01-registration-seedimage.yaml 的第一段一致。
+apiVersion: elemental.cattle.io/v1beta1
+kind: MachineRegistration
+metadata:
+  name: arm-workloadcluster-worker-registration
+  namespace: cpaas-system
+  labels:
+    app.kubernetes.io/part-of: cluster-api-provider-baremetal
+    kubernetes.io/arch: arm64
+spec:
+  machineName: "arm-workloadcluster-worker-arm64-${System Information/UUID}"
+  machineInventoryLabels:
+    app.kubernetes.io/part-of: cluster-api-provider-baremetal
+    kubernetes.io/arch: arm64
+    pool.baremetal.alauda.io/eligible: "true"
+    elemental.cattle.io/serial-number: "${System Information/Serial Number}"
+    os.baremetal.alauda.io/id: alaudaos.k.25
+    os.baremetal.alauda.io/arch: "${Runtime/Architecture}"
+  machineInventoryAnnotations:
+    elemental.cattle.io/machine-uuid: "${System Information/UUID}"
+  config:
+    elemental:
+      install:
+        device: /dev/elemental-install-target
+        system-uri: "10.243.166.5:11443/tkestack/kubeos-rootfs:baremetal"
+        eject-cd: true
+        reboot: true
+      registration:
+        emulate-tpm: true
+        emulated-tpm-seed: -1
