@@ -15,7 +15,7 @@ export NS=cpaas-system POOL=arm-workloadcluster-worker-pool \
        MD=arm-workloadcluster-worker-deployment KP_HOST=arm-workloadcluster-worker04
 ```
 
-鲲鹏上的命令里有三个空要填：`<连接名>`（业务网卡对应的 nmcli 连接，通常是 `Wired connection 1`）、`<DNS>`、`<系统盘 ID>`（`/dev/disk/by-id/` 下的名字）。
+鲲鹏上的命令里有两个空要填：`<DNS>`、`<系统盘 ID>`（`/dev/disk/by-id/` 下的名字）。
 
 ## 1. 生成 Worker ISO
 
@@ -37,10 +37,10 @@ kubectl -n $NS get seedimage arm-workloadcluster-worker-registration-iso \
 在 iBMC 挂载 ISO、光驱优先启动，进入 Live OS 后：
 
 ```bash
-nmcli connection modify "<连接名>" ipv4.method manual \
+nmcli connection modify "Wired connection 1" ipv4.method manual \
   ipv4.addresses 10.243.166.153/28 ipv4.gateway 10.243.166.145 \
   ipv4.dns <DNS> ipv4.ignore-auto-dns yes
-nmcli connection up "<连接名>"
+nmcli connection up "Wired connection 1"
 ```
 
 ## 3. 指定系统盘，等安装完成（鲲鹏上）
