@@ -1,14 +1,12 @@
 # JSON Patch：把鲲鹏从 Worker Pool 中移除。必须在 Inventory 回到 Available、owner-* 注解清除之后执行。
-# 假设鲲鹏是加入时追加的第 4 条（下标 3）。test 会先核对名字，不一致时整个 patch 失败、什么都不改。
-# 先确认下标：
-#   kubectl -n cpaas-system get machineinventorypool arm-workloadcluster-worker-pool \
-#     -o jsonpath='{range .spec.machineInventories[*]}{.name}{"\n"}{end}'
-# 鲲鹏不在第 4 行时，把两处 /3 改成实际下标（从 0 开始）。<KP_INV> 换成实际值。
-# 执行：
+# test 会先核对该下标上的名字，不一致时整个 patch 失败、什么都不改。
+# <KP_INV>、<KP_IDX> 不要手改，执行时用 remove/README.md 第 0 步的变量渲染（见第 5 步）：
+#   sed -e "s/<KP_INV>/$KP_INV/g" -e "s/<KP_IDX>/$KP_IDX/g" \
+#     remove/03-worker-pool-remove-kunpeng.patch.yaml > /tmp/kp-remove-pool.yaml
 #   kubectl -n cpaas-system patch machineinventorypool arm-workloadcluster-worker-pool \
-#     --type=json --patch-file remove/03-worker-pool-remove-kunpeng.patch.yaml
+#     --type=json --patch-file /tmp/kp-remove-pool.yaml
 - op: test
-  path: /spec/machineInventories/3/name
+  path: /spec/machineInventories/<KP_IDX>/name
   value: "<KP_INV>"
 - op: remove
-  path: /spec/machineInventories/3
+  path: /spec/machineInventories/<KP_IDX>
