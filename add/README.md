@@ -15,7 +15,7 @@ export NS=cpaas-system POOL=arm-workloadcluster-worker-pool \
        MD=arm-workloadcluster-worker-deployment KP_HOST=arm-workloadcluster-worker04
 ```
 
-鲲鹏上的命令里有两个空要填：`<DNS>`、`<系统盘 ID>`（`/dev/disk/by-id/` 下的名字）。
+鲲鹏上的命令里只有一个空要填：`<系统盘 ID>`（`/dev/disk/by-id/` 下的名字）。
 
 ## 1. 生成 Worker ISO
 
@@ -39,7 +39,7 @@ kubectl -n $NS get seedimage arm-workloadcluster-worker-registration-iso \
 ```bash
 nmcli connection modify "Wired connection 1" ipv4.method manual \
   ipv4.addresses 10.243.166.153/28 ipv4.gateway 10.243.166.145 \
-  ipv4.dns <DNS> ipv4.ignore-auto-dns yes
+  ipv4.dns 8.8.8.8 ipv4.ignore-auto-dns yes
 nmcli connection up "Wired connection 1"
 ```
 
