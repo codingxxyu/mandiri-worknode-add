@@ -1,6 +1,6 @@
 # Merge Patch：Worker MachineDeployment 副本数 3 -> 4，拉起鲲鹏节点。
 # 必须先完成 02（Pool 的 AVAILABLE=1），否则新 Machine 会停在 PoolExhausted。
-# 执行（见 add/README.md 第 7 步）：
+# 执行（见 add/README.md 第 5 步）：
 #   kubectl -n cpaas-system patch machinedeployment arm-workloadcluster-worker-deployment \
 #     --type=merge --patch-file add/03-worker-md-replicas-4.patch.yaml
 spec:
