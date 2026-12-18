@@ -1,6 +1,6 @@
 # 加入：鲲鹏 worker04 加入 arm-workloadcluster
 
-Worker ISO 已经准备好。管理节点上的命令都在 global-master01（10.243.166.6）上执行，先 `cd /root/baremetal-node-add`。前提（防火墙放通、硬件准备）见[根目录 README](../README.md)。
+Worker ISO 已经准备好。管理节点上的命令都在 global-master01（10.243.166.6，登录 `root` / `<密码另行提供>`）上执行，先 `cd /root/baremetal-node-add`。前提（防火墙放通、硬件准备）见[根目录 README](../README.md)。
 
 命令里要填的空：
 

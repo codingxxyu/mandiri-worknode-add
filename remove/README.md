@@ -1,6 +1,6 @@
 # 移出：把鲲鹏 worker04 从 arm-workloadcluster 中移出
 
-命令都在 global-master01（10.243.166.6）上执行，先 `cd /root/baremetal-node-add`。命令里要填的空：`<WL kubeconfig>`（Workload Cluster 的 kubeconfig 路径）、`<Machine 名>`（第 2 步查到）。
+命令都在 global-master01（10.243.166.6，登录 `root` / `<密码另行提供>`）上执行，先 `cd /root/baremetal-node-add`。命令里要填的空：`<WL kubeconfig>`（Workload Cluster 的 kubeconfig 路径）、`<Machine 名>`（第 2 步查到）。
 
 ## 1. 排空节点
 

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add Kunpeng worker04 to arm-workloadcluster — Runbook</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #e3e6ec; --bg: #ffffff;
+    --soft: #f5f7fa; --code-bg: #0f1724; --code-ink: #e6edf7;
+    --accent: #1f5fbf; --warn-bg: #fff6e5; --warn-line: #f0b44c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+         background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .cmd { position: relative; margin: 12px 0 16px; }
+  .cmd pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 14px 16px;
+             border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+  .cmd pre code { background: none; padding: 0; color: inherit; }
+  .cmd .where { display: inline-block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .copy { position: absolute; top: 28px; right: 8px; font-size: 12px; padding: 3px 10px; border-radius: 5px;
+          border: 1px solid #3a475c; background: #1c2738; color: #cfd8e6; cursor: pointer; }
+  .copy:hover { background: #26344a; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .facts td:first-child { width: 34%; color: var(--muted); }
+  .note { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  .check { background: #eef5ff; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  nav ol { padding-left: 20px; margin: 8px 0 0; }
+  nav a { color: var(--accent); text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  @media print { .copy { display: none; } h2 { break-after: avoid; } .cmd { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Add a Kunpeng ARM server as worker04 to arm-workloadcluster</h1>
+<p class="sub">Runbook · ACP 4.4.1 · Bare Metal Provider · alaudaos.k.25 · the worker ISO is already prepared</p>
+
+<table class="facts">
+  <tr><td>Management node</td><td><code>global-master01</code> · 10.243.166.6 · login <code>root</code> / <code>&lt;password provided separately&gt;</code></td></tr>
+  <tr><td>Working directory</td><td><code>/root/baremetal-node-add</code> (run <code>cd /root/baremetal-node-add</code> first)</td></tr>
+  <tr><td>New node hostname</td><td><code>arm-workloadcluster-worker04</code></td></tr>
+  <tr><td>Node IP</td><td><code>10.243.166.153/28</code>, gateway <code>10.243.166.145</code>, DNS <code>8.8.8.8</code></td></tr>
+  <tr><td>Node group</td><td>Existing worker group: pool <code>arm-workloadcluster-worker-pool</code>, MachineDeployment <code>arm-workloadcluster-worker-deployment</code></td></tr>
+  <tr><td>Replicas</td><td>3 → 4</td></tr>
+</table>
+
+<h3>Blanks to fill in</h3>
+<table>
+  <tr><th>Blank</th><th>Value</th><th>Known at</th></tr>
+  <tr><td><code>&lt;system disk ID&gt;</code></td><td>Name of the Kunpeng system disk under <code>/dev/disk/by-id/</code></td><td>Step 2</td></tr>
+  <tr><td><code>&lt;Kunpeng inventory name&gt;</code></td><td>The MachineInventory that appears after the Kunpeng host registers</td><td>Step 3</td></tr>
+  <tr><td><code>&lt;NIC name&gt;</code></td><td>Kunpeng business NIC name (the existing 3 workers use <code>enp4s0</code>; a physical server usually differs)</td><td>Step 1</td></tr>
+  <tr><td><code>&lt;WL kubeconfig&gt;</code></td><td>Path to the workload cluster kubeconfig</td><td>Step 5</td></tr>
+</table>
+
+<nav>
+  <strong>Steps</strong>
+  <ol>
+    <li><a href="#s1">Boot from the ISO and set the IP</a></li>
+    <li><a href="#s2">Select the system disk and wait for the install</a></li>
+    <li><a href="#s3">Add the host to the worker pool</a></li>
+    <li><a href="#s4">Scale replicas 3 → 4</a></li>
+    <li><a href="#s5">Verify</a></li>
+    <li><a href="#s6">Record the change</a></li>
+  </ol>
+  <p style="margin:8px 0 0">Also: <a href="#pre">Prerequisites</a> · <a href="#trouble">Troubleshooting</a></p>
+</nav>
+
+<h2 id="pre">Prerequisites</h2>
+
+<h3>Network</h3>
+<p>The Kunpeng host is in <code>10.243.166.144/28</code>, a different subnet from the existing nodes (.130–.135, VIP .138) and the registry (.5); traffic is routed through the gateway <code>.145</code>. The simplest firewall request is to allow all traffic between <code>.144/28</code> and the existing nodes' subnet. With only 443 open, the host registers but fails during OS install or join. Ports required:</p>
+<table>
+  <tr><th>Direction</th><th>Port</th><th>Purpose</th></tr>
+  <tr><td>.153 → Global platform address</td><td>TCP 443</td><td>Registration, plans</td></tr>
+  <tr><td>.153 → .5 (registry)</td><td>TCP 11443</td><td>OS rootfs, images</td></tr>
+  <tr><td>.153 → .138 (VIP)</td><td>TCP 6443</td><td>kubeadm join, kubelet</td></tr>
+  <tr><td>.153 → .130–.132</td><td>TCP 6641, 6642</td><td>Kube-OVN ovsdb</td></tr>
+  <tr><td>.153 ↔ .130–.135</td><td>UDP 6081, TCP 10250</td><td>Geneve tunnel, kubelet</td></tr>
+  <tr><td>.153 → NTP</td><td>UDP 123</td><td>Time sync</td></tr>
+</table>
+
+<h3>Hardware</h3>
+<ul>
+  <li>UEFI boot.</li>
+  <li>System disk on RAID, at least 100 GiB; wipe any old OS disk first so the host boots from the ISO.</li>
+  <li>BIOS clock set to UTC.</li>
+  <li>Use a single business NIC.</li>
+</ul>
+
+<h2 id="s1">1. Boot from the ISO and set the IP <small>(iBMC, then on the Kunpeng host)</small></h2>
+<p>In iBMC, mount the ISO as virtual media and set the CD/DVD drive as the first boot device. In the Live OS:</p>
+<div class="cmd"><span class="where">On the Kunpeng host</span><pre><code>nmcli connection modify "Wired connection 1" ipv4.method manual \
+  ipv4.addresses 10.243.166.153/28 ipv4.gateway 10.243.166.145 \
+  ipv4.dns 8.8.8.8 ipv4.ignore-auto-dns yes
+nmcli connection up "Wired connection 1"</code></pre></div>
+
+<h2 id="s2">2. Select the system disk and wait for the install <small>(on the Kunpeng host)</small></h2>
+<div class="cmd"><span class="where">On the Kunpeng host</span><pre><code>sudo ln -sf /dev/disk/by-id/&lt;system disk ID&gt; /dev/elemental-install-target</code></pre></div>
+<p>The host registers, installs the OS, ejects the ISO and reboots on its own. If the ISO is not ejected, unmount it in iBMC and set the disk as the first boot device.</p>
+
+<h2 id="s3">3. Add the host to the worker pool</h2>
+<p>Find the Kunpeng inventory: sort by creation time; the newest entry that is not already in the pool is the Kunpeng host.</p>
+<div class="cmd"><span class="where">On global-master01</span><pre><code>kubectl -n cpaas-system get machineinventories.elemental.cattle.io --sort-by=.metadata.creationTimestamp</code></pre></div>
+<p>Edit <code>02-worker-pool.yaml</code> and append one entry at the end of <code>machineInventories</code>, indented like the three entries above it:</p>
+<div class="cmd"><span class="where">02-worker-pool.yaml</span><pre><code>    - name: "&lt;Kunpeng inventory name&gt;"
+      hostname: arm-workloadcluster-worker04
+      networkDevice: "&lt;NIC name&gt;"</code></pre></div>
+<div class="cmd"><span class="where">On global-master01</span><pre><code>kubectl diff -f 02-worker-pool.yaml        # should show only these 3 added lines
+kubectl apply -f 02-worker-pool.yaml
+kubectl -n cpaas-system get machineinventorypools.infrastructure.cluster.x-k8s.io arm-workloadcluster-worker-pool</code></pre></div>
+<div class="check">Expected: <code>TOTAL=4</code>, <code>AVAILABLE=1</code>.</div>
+
+<h2 id="s4">4. Scale replicas 3 → 4</h2>
+<div class="cmd"><span class="where">On global-master01</span><pre><code>kubectl -n cpaas-system scale machinedeployments.cluster.x-k8s.io arm-workloadcluster-worker-deployment --replicas=4
+kubectl -n cpaas-system get baremetalmachine -w      # wait until the new one is Running</code></pre></div>
+<p>The new machine goes through <code>Pending → Allocated → Reprovisioning → Running</code>. Reprovisioning rewrites the OS once; a physical server is slow to reboot and POST, so allow time.</p>
+<div class="note">Change the replica count with <code>scale</code>, not by applying the whole MachineDeployment file. If the file's template references differ from the cluster, <code>apply</code> triggers a rolling reinstall of every worker.</div>
+
+<h2 id="s5">5. Verify</h2>
+<div class="cmd"><span class="where">On global-master01</span><pre><code>kubectl --kubeconfig &lt;WL kubeconfig&gt; get node arm-workloadcluster-worker04 -o wide</code></pre></div>
+<div class="check">Expected: <code>Ready</code>, IP <code>10.243.166.153</code>, architecture <code>arm64</code>.</div>
+
+<h2 id="s6">6. Record the change</h2>
+<ul>
+  <li><code>05-worker-machine-deployment.yaml</code>: set <code>replicas</code> to <code>4</code>. Edit the file as a record only; do not apply it.</li>
+  <li><code>02-worker-pool.yaml</code>: already updated in step 3.</li>
+  <li>Cluster repository README topology table: add <code>Worker 4 | arm-workloadcluster-worker04 | 10.243.166.153</code>.</li>
+</ul>
+
+<h2 id="trouble">Troubleshooting</h2>
+
+<h3>Step 2 does not register or install</h3>
+<p>Test the network from the Kunpeng host. If any check fails, go to the network team first.</p>
+<div class="cmd"><span class="where">On the Kunpeng host</span><pre><code>curl -k -m5 https://10.243.166.5:11443/v2/          # 200 or 401 means reachable
+curl -k -m5 https://10.243.166.138:6443/healthz
+curl -k -m5 -o /dev/null -w '%{http_code}\n' https://&lt;Global platform address&gt;/</code></pre></div>
+
+<h3>The Live OS does not show the business NIC or the RAID volume</h3>
+<p>Check with <code>nmcli device status</code> and <code>lsblk -d</code>. If either is missing, the ISO lacks the driver for that hardware; ask R&amp;D for an image that includes it.</p>
+
+<h3>Inventory stuck at <code>AwaitingTarget</code></h3>
+<p>The provider uses the 4.5 disk selection method, so the symlink has no effect. Select the disk with an annotation instead:</p>
+<div class="cmd"><span class="where">On global-master01</span><pre><code>kubectl -n cpaas-system annotate machineinventories.elemental.cattle.io &lt;Kunpeng inventory name&gt; \
+  baremetal.alauda.io/install-target-device=&lt;system disk ID&gt;</code></pre></div>
+
+<h3>BaremetalMachine becomes <code>Failed</code></h3>
+<p>Record the reason, then follow the remove runbook to go back to 3 replicas and take the host out of the pool.</p>
+<div class="cmd"><span class="where">On global-master01, then on the Kunpeng host</span><pre><code>kubectl -n cpaas-system get baremetalmachine &lt;NAME&gt; -o jsonpath='{.status.conditions}{"\n"}'
+journalctl -u elemental-system-agent --no-pager | tail -200     # on the Kunpeng host</code></pre></div>
+
+</main>
+<script>
+  document.querySelectorAll('.cmd').forEach(function (block) {
+    var btn = document.createElement('button');
+    btn.className = 'copy'; btn.type = 'button'; btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var text = block.querySelector('code').innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    block.appendChild(btn);
+  });
+</script>
+</body>
+</html>

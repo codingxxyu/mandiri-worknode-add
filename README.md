@@ -7,7 +7,7 @@
 | 加入 | [add/README.md](add/README.md) |
 | 移出 | [remove/README.md](remove/README.md) |
 
-管理节点是 global-master01（10.243.166.6），工作目录 `/root/baremetal-node-add`，里面是集群的 Worker 清单（`02-worker-pool.yaml`、`05-worker-machine-deployment.yaml` 等）。执行单里尖括号 `<...>` 是要填的空，其余命令直接复制执行。
+管理节点是 global-master01（10.243.166.6，登录 `root` / `<密码另行提供>`），工作目录 `/root/baremetal-node-add`，里面是集群的 Worker 清单（`02-worker-pool.yaml`、`05-worker-machine-deployment.yaml` 等）。执行单里尖括号 `<...>` 是要填的空，其余命令直接复制执行。
 
 集群的部署清单和完整安装流程在 [baremetal-workloadcluster-arm](https://github.com/codingxxyu/baremetal-workloadcluster-arm) 仓库（下称“集群仓库”）。依据：ACP 文档《Manage Nodes on Bare Metal》《Register Hosts》《Communication Matrix》（docs.alauda.io/container_platform/4.5，2026-12-04 取得）。
 
