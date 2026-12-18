@@ -7,7 +7,7 @@
 | 加入 | [add/README.md](add/README.md) |
 | 移出 | [remove/README.md](remove/README.md) |
 
-每份执行单开头是“填值”一节，把空填上，后面的命令按顺序复制执行即可。带 `<KP_...>` 的 patch 文件不用手改，执行单里的 `sed` 会把填的值替换进去。
+管理节点是 global-master01（10.243.166.6），工作目录 `/root/baremetal-node-add`，里面是集群的 Worker 清单（`02-worker-pool.yaml`、`05-worker-machine-deployment.yaml` 等）。执行单里尖括号 `<...>` 是要填的空，其余命令直接复制执行。
 
 集群的部署清单和完整安装流程在 [baremetal-workloadcluster-arm](https://github.com/codingxxyu/baremetal-workloadcluster-arm) 仓库（下称“集群仓库”）。依据：ACP 文档《Manage Nodes on Bare Metal》《Register Hosts》《Communication Matrix》（docs.alauda.io/container_platform/4.5，2026-12-04 取得）。
 
@@ -16,8 +16,8 @@
 | 项目 | 值 |
 |---|---|
 | 主机名 | `arm-workloadcluster-worker04` |
-| 节点 IP | `10.243.166.153/28`，网关 `10.243.166.145` |
-| 所属节点组 | 现有 Worker 组：`arm-workloadcluster-worker-pool` / `arm-workloadcluster-worker-deployment` |
+| 节点 IP | `10.243.166.153/28`，网关 `10.243.166.145`，DNS `8.8.8.8` |
+| 所属节点组 | 现有 Worker 组：Pool `arm-workloadcluster-worker-pool`，MachineDeployment `arm-workloadcluster-worker-deployment` |
 | 副本数 | 加入后 3 → 4，移出后 4 → 3 |
 
 ## 加入前提
@@ -39,13 +39,8 @@
 
 | 文件 | 用途 |
 |---|---|
-| `add/00-worker-registration.yaml` | 现有 Worker Registration，仅作参考，不用 apply |
-| `add/01-worker-seedimage.yaml` | 生成 ARM64 ISO |
-| `add/02-worker-pool-add-kunpeng.patch.yaml` | 把鲲鹏加入 Worker Pool |
-| `add/03-worker-md-replicas-4.patch.yaml` | 副本数 3 → 4 |
-| `remove/01-machine-delete-annotation.patch.yaml` | 给鲲鹏的 Machine 打删除标记 |
-| `remove/02-worker-md-replicas-3.patch.yaml` | 副本数 4 → 3 |
-| `remove/03-worker-pool-remove-kunpeng.patch.yaml` | 把鲲鹏移出 Worker Pool |
+| `add/00-worker-registration.yaml` | Worker Registration，仅作参考 |
+| `add/01-worker-seedimage.yaml` | 生成 Worker ISO 的 SeedImage，仅作参考（ISO 已准备好） |
 
 ## 备选：单独节点组
 
